@@ -64,9 +64,10 @@ func (l *LRCLIB) Lyrics(ctx context.Context, query LyricsQuery, _ *Candidate) (s
 		}
 	} else {
 		var upstream *UpstreamError
-		// Search can survive an unavailable exact lookup. Do not amplify rate
-		// limits, cancellation or a network outage with another request.
-		if !errors.As(err, &upstream) || (upstream.Status != 404 && upstream.Status < 500) {
+		// Search can survive an unavailable exact lookup (400/404) or an
+		// upstream fault. Do not amplify rate limits, cancellation or a
+		// network outage with another request.
+		if !errors.As(err, &upstream) || (upstream.Status != 400 && upstream.Status != 404 && upstream.Status < 500) {
 			return "", err
 		}
 	}
@@ -103,8 +104,26 @@ func (l *LRCLIB) Lyrics(ctx context.Context, query LyricsQuery, _ *Candidate) (s
 		if instrumental, _ := hit["instrumental"].(bool); instrumental {
 			continue
 		}
-		if lyricIdentity(stringValue(hit["trackName"])) != lyricIdentity(title) ||
-			lyricIdentity(stringValue(hit["artistName"])) != lyricIdentity(artist) {
+		hitTitle := stringValue(hit["trackName"])
+		if !lyricTitleMatch(title, hitTitle) {
+			continue
+		}
+		var delta float64
+		if query.Duration > 0 {
+			duration := numberValue(hit["duration"])
+			delta = duration - query.Duration.Seconds()
+			if delta < 0 {
+				delta = -delta
+			}
+			if duration <= 0 || delta > 5 {
+				continue
+			}
+		}
+		hitArtist := stringValue(hit["artistName"])
+		// Artist matches by name, by multi-artist containment, or — when the
+		// title is right and the duration close — a Chinese/English alias such
+		// as 周杰伦 vs Jay Chou (never a same-script cover singer).
+		if !lyricArtistMatch(artist, hitArtist) && !(query.Duration > 0 && delta <= 5 && artistScriptDiffer(artist, hitArtist)) {
 			continue
 		}
 		text := lrclibText(hit)
@@ -113,14 +132,6 @@ func (l *LRCLIB) Lyrics(ctx context.Context, query LyricsQuery, _ *Candidate) (s
 		}
 		score := 100.0
 		if query.Duration > 0 {
-			duration := numberValue(hit["duration"])
-			delta := duration - query.Duration.Seconds()
-			if delta < 0 {
-				delta = -delta
-			}
-			if duration <= 0 || delta > 5 {
-				continue
-			}
 			score -= delta * 10
 		}
 		if !IsPlaceholderAlbum(query.Album) && lyricIdentity(stringValue(hit["albumName"])) == lyricIdentity(query.Album) {
@@ -160,4 +171,91 @@ func lrclibText(body map[string]any) string {
 		return converter.ToSimplified(plain)
 	}
 	return ""
+}
+
+// lyricTitleMatch reports whether a hit title belongs to the requested
+// recording: normalized equality, or equality after a "(feat. ...)" feature
+// credit is dropped. Version words such as "(Live)" or "(Remix)" are kept, so
+// a different recording is never accepted.
+func lyricTitleMatch(queryTitle, hitTitle string) bool {
+	if lyricIdentity(queryTitle) == lyricIdentity(hitTitle) {
+		return true
+	}
+	return lyricIdentity(stripFeatureCredit(queryTitle)) == lyricIdentity(stripFeatureCredit(hitTitle))
+}
+
+// stripFeatureCredit cuts a feature credit ("feat.", "ft.", "featuring") and
+// everything after it, including an enclosing bracket, so "珊瑚海 (feat. 梁心颐)"
+// and "珊瑚海" compare equal.
+func stripFeatureCredit(value string) string {
+	out := strings.TrimSpace(value)
+	lower := strings.ToLower(out)
+	for _, marker := range []string{"feat.", "featuring", "ft.", "feat ", "ft "} {
+		if i := strings.Index(lower, marker); i >= 0 {
+			prefix := strings.TrimSpace(out[:i])
+			for _, open := range []string{"(", "（", "["} {
+				if strings.HasSuffix(prefix, open) {
+					prefix = strings.TrimSpace(prefix[:len(prefix)-len(open)])
+					break
+				}
+			}
+			return prefix
+		}
+	}
+	return out
+}
+
+// lyricArtistMatch reports whether a hit artist matches the requested artist:
+// normalized equality, or a multi-artist hit such as "周杰伦 / 梁心颐" that
+// contains the requested artist.
+func lyricArtistMatch(queryArtist, hitArtist string) bool {
+	if lyricIdentity(queryArtist) == lyricIdentity(hitArtist) {
+		return true
+	}
+	for _, part := range splitArtists(hitArtist) {
+		if lyricIdentity(part) == lyricIdentity(queryArtist) {
+			return true
+		}
+	}
+	for _, part := range splitArtists(queryArtist) {
+		if lyricIdentity(part) == lyricIdentity(hitArtist) {
+			return true
+		}
+	}
+	return false
+}
+
+func splitArtists(value string) []string {
+	return strings.FieldsFunc(value, func(r rune) bool {
+		switch r {
+		case '/', '\\', '、', ',', '，', ';', '；', '&', '+', '|':
+			return true
+		}
+		return false
+	})
+}
+
+// artistScriptDiffer reports whether two artist names are written in different
+// scripts (one Han, the other Latin). Only then is an otherwise-unmatched
+// artist accepted on the strength of title and duration.
+func artistScriptDiffer(a, b string) bool {
+	return (hasCJK(a) && hasLatin(b) && !hasCJK(b)) || (hasCJK(b) && hasLatin(a) && !hasCJK(a))
+}
+
+func hasCJK(value string) bool {
+	for _, r := range value {
+		if unicode.Is(unicode.Han, r) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasLatin(value string) bool {
+	for _, r := range value {
+		if unicode.Is(unicode.Latin, r) {
+			return true
+		}
+	}
+	return false
 }

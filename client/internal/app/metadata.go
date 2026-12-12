@@ -41,14 +41,22 @@ func (a *application) initMetadata() {
 	}
 	a.metadataHTTP = sources.NewHTTPClient(metadataHTTPTimeout)
 	http := &metadata.HTTP{Client: a.metadataHTTP, UA: metadata.DefaultUserAgent}
+	// QQ carries its own lyric endpoint, so its search hit is all the direct
+	// lookup needs; the extra sources below are the fallback when a search
+	// misses or the lyric document is not there.
+	qq := metadata.NewQQMusic(http)
+	kugou := metadata.NewKugou(http)
 	enricher := &metadata.Enricher{
-		Primary:        metadata.NewQQMusic(http),
+		Primary:        qq,
 		Fallback:       metadata.NewNetEase(http),
 		Lyrics:         metadata.NewLRCLIB(http),
 		FallbackLyrics: metadata.NewNetEase(http),
 		Cover:          metadata.NewITunes(http),
-		MoreLyrics:     []metadata.LyricSource{{Searcher: metadata.NewQQMusic(http), Lyrics: metadata.NewQQMusic(http)}},
-		Log:            a.logf,
+		MoreLyrics: []metadata.LyricSource{
+			{Searcher: qq, Lyrics: qq},
+			{Searcher: kugou, Lyrics: kugou},
+		},
+		Log: a.logf,
 	}
 	settings, aiErr := a.loadAISettings()
 	// AI recognition is explicitly requested and previewed in the match dialog.
@@ -65,7 +73,7 @@ func (a *application) initMetadata() {
 	a.model.SetMetadataActions(a)
 	a.model.SetAISettings(settings, aiErr)
 	a.model.SetLogf(a.logf)
-	a.logf("metadata: four sources ready; independent AI recognition ready=%v", settings.Ready())
+	a.logf("metadata: sources ready (qqmusic → lrclib → netease → qq search/kugou); independent AI recognition ready=%v", settings.Ready())
 	a.refreshEnrichmentView("")
 }
 

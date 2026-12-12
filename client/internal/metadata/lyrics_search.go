@@ -173,21 +173,29 @@ func lyricMatchScore(query LyricsQuery, hit Candidate) (int, string) {
 
 func findExtraLyrics(ctx context.Context, sources []LyricSource, query LyricsQuery) (string, string, error) {
 	var firstErr error
+	// The titles the catalogues index do not carry a "(feat. ...)" credit or a
+	// Latin subtitle; match against the library's title either way.
+	searchTitle := cleanSearchTitle(query.Title)
+	if searchTitle == "" {
+		searchTitle = strings.TrimSpace(query.Title)
+	}
 	for _, source := range sources {
 		if source.Searcher == nil || source.Lyrics == nil {
 			continue
 		}
-		hits, err := source.Searcher.Search(ctx, SearchQuery{Title: query.Title, Artist: query.Artist}, 8)
+		hits, err := source.Searcher.Search(ctx, SearchQuery{Title: searchTitle, Artist: query.Artist}, 8)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
 			}
 			continue
 		}
-		for _, hit := range hits {
-			// Automatic acceptance requires both song and artist identity, plus a
-			// close duration when known. Manual search can display other versions.
-			if IsPlaceholderArtist(query.Artist) || lyricIdentity(hit.Title) != lyricIdentity(query.Title) || lyricIdentity(hit.Artist) != lyricIdentity(query.Artist) {
+		for _, hit := range rankLyricHits(hits, query) {
+			// Automatic acceptance requires the same song, the same artist (a
+			// feature credit or a multi-artist credit such as
+			// "周杰伦 / 梁心颐" is fine) and a close duration when known. Manual
+			// search can still display other versions.
+			if IsPlaceholderArtist(query.Artist) || !lyricTitleMatch(query.Title, hit.Title) || !lyricArtistMatch(query.Artist, hit.Artist) {
 				continue
 			}
 			if query.Duration > 0 {
@@ -209,4 +217,17 @@ func findExtraLyrics(ctx context.Context, sources []LyricSource, query LyricsQue
 		}
 	}
 	return "", "", firstErr
+}
+
+// rankLyricHits orders the hits best-first with the shared candidate scorer, so
+// a studio recording is tried before the live take the catalogue happened to
+// return first. The acceptance rules above are still applied to each hit.
+func rankLyricHits(hits []Candidate, query LyricsQuery) []Candidate {
+	ranked := make([]Candidate, len(hits))
+	copy(ranked, hits)
+	wanted := SearchQuery{Title: query.Title, Artist: query.Artist}
+	sort.SliceStable(ranked, func(i, j int) bool {
+		return ScoreCandidate(wanted, ranked[i], query.Duration) > ScoreCandidate(wanted, ranked[j], query.Duration)
+	})
+	return ranked
 }

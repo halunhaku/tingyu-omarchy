@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 )
 
 // colorsTOML is what Omarchy's tokyo-night theme writes, trimmed to the keys
@@ -44,7 +44,7 @@ func TestReadThemeFollowsTheStateDir(t *testing.T) {
 	if got.Mode != "dark" || !got.Dark() {
 		t.Errorf("mode = %q, want dark", got.Mode)
 	}
-	if !got.HasAccent || got.Accent != ui.Hex("#7aa2f7") {
+	if !got.HasAccent || got.Accent != s.Hex("#7aa2f7") {
 		t.Errorf("accent = %v (has %v), want #7aa2f7", got.Accent, got.HasAccent)
 	}
 	if got.HasRounding {
@@ -78,16 +78,16 @@ func TestParseColorsIgnoresWhatItDoesNotUse(t *testing.T) {
 func TestHexColor(t *testing.T) {
 	cases := []struct {
 		in   string
-		want ui.Color
+		want s.Color
 		ok   bool
 	}{
-		{"#7aa2f7", ui.RGB(0x7a, 0xa2, 0xf7), true},
-		{"7AA2F7", ui.RGB(0x7a, 0xa2, 0xf7), true},
-		{" #0e0e10 ", ui.RGB(0x0e, 0x0e, 0x10), true},
-		{"#7aa2", ui.Color{}, false},
-		{"#7aa2f7ff", ui.Color{}, false},
-		{"#gggggg", ui.Color{}, false},
-		{"", ui.Color{}, false},
+		{"#7aa2f7", s.RGB(0x7a, 0xa2, 0xf7), true},
+		{"7AA2F7", s.RGB(0x7a, 0xa2, 0xf7), true},
+		{" #0e0e10 ", s.RGB(0x0e, 0x0e, 0x10), true},
+		{"#7aa2", s.Color{}, false},
+		{"#7aa2f7ff", s.Color{}, false},
+		{"#gggggg", s.Color{}, false},
+		{"", s.Color{}, false},
 	}
 	for _, c := range cases {
 		got, ok := hexColor(c.in)

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // Read asks the desktop for its appearance: the Omarchy theme in effect and
@@ -70,7 +70,7 @@ func readTheme() Desktop {
 // parseColors reads the two keys the client needs out of colors.toml. The file
 // is one flat table of `key = "#rrggbb"` lines, so a line scanner is enough;
 // pull in a TOML parser only if the shape ever grows.
-func parseColors(data []byte) (mode string, accent ui.Color, hasAccent bool) {
+func parseColors(data []byte) (mode string, accent style.Color, hasAccent bool) {
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -97,16 +97,16 @@ func parseColors(data []byte) (mode string, accent ui.Color, hasAccent bool) {
 
 // hexColor parses the "#rrggbb" a theme file writes. A malformed value keeps
 // the design's accent instead of panicking a window over someone's theme.
-func hexColor(s string) (ui.Color, bool) {
+func hexColor(s string) (style.Color, bool) {
 	h := strings.TrimPrefix(strings.TrimSpace(s), "#")
 	if len(h) != 6 {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
 	v, err := strconv.ParseUint(h, 16, 32)
 	if err != nil {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
-	return ui.RGB(uint8(v>>16), uint8(v>>8), uint8(v)), true
+	return style.RGB(uint8(v>>16), uint8(v>>8), uint8(v)), true
 }
 
 // readRounding asks Hyprland for decoration:rounding. Only the integer in the

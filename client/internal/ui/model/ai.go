@@ -24,10 +24,12 @@ func (s *State) TestAI(next metadata.AISettings) {
 	actions, ok := s.metadata().(AIActions)
 	if !ok {
 		s.aiTest.Message = "本次构建未接入 AI 测试"
+		s.BumpData()
 		return
 	}
 	s.aiTest.RequestID++
 	s.aiTest.Running, s.aiTest.Message = true, "正在测试当前填写的配置…"
+	s.BumpData()
 	actions.TestAIConnection(next, s.aiTest.RequestID)
 }
 func (s *State) FinishAITest(id uint64, message string) {
@@ -35,6 +37,7 @@ func (s *State) FinishAITest(id uint64, message string) {
 		return
 	}
 	s.aiTest.Running, s.aiTest.Message = false, message
+	s.BumpData()
 }
 func (s *State) RecognizeMatchAI() {
 	m := &s.match
@@ -43,15 +46,18 @@ func (s *State) RecognizeMatchAI() {
 	}
 	if !s.ai.Ready() {
 		m.Error = "请先在设置中启用并保存 AI 识别配置"
+		s.BumpOverlay()
 		return
 	}
 	actions, ok := s.metadata().(AIActions)
 	if !ok {
 		m.Error = "本次构建未接入 AI 识别"
+		s.BumpOverlay()
 		return
 	}
 	m.RequestID++
 	m.AIWorking, m.AISuggestion, m.Error, m.Message = true, nil, "", "正在识别，尚未修改曲库…"
+	s.BumpOverlay()
 	track := m.Track
 	track.Title, track.Artist, track.Album = m.Title, m.Artist, m.Album
 	actions.RecognizeAI(track, m.RequestID)
@@ -62,6 +68,7 @@ func (s *State) FinishAIRecognition(id uint64, result *metadata.AIResult, messag
 	}
 	s.match.AIWorking, s.match.Message = false, ""
 	s.match.AISuggestion, s.match.Error = result, message
+	s.BumpOverlay()
 }
 func (s *State) UseAIRecognition() {
 	m := &s.match

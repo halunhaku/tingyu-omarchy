@@ -3,7 +3,7 @@ package tokens
 import (
 	"math"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 )
 
 // Desktop is what the desktop environment says about its own look: the Omarchy
@@ -22,7 +22,7 @@ type Desktop struct {
 	// colour was read and is opaque.
 	Theme     string
 	Mode      string
-	Accent    ui.Color
+	Accent    style.Color
 	HasAccent bool
 
 	// Rounding is decoration:rounding in DIPs; HasRounding reports that the
@@ -94,10 +94,10 @@ const (
 // alphas the palette already uses, hover and pressed move toward white and
 // black, and the ink follows the accent's contrast so a light desktop accent
 // (catppuccin-latte) reads as well as a dark one (tokyo-night).
-func (p Palette) Accented(a ui.Color) Palette {
+func (p Palette) Accented(a style.Color) Palette {
 	p.Accent = a
-	p.AccentHover = Mix(a, ui.RGB(255, 255, 255), accentHoverMix)
-	p.AccentPressed = Mix(a, ui.RGB(0, 0, 0), accentPressedMix)
+	p.AccentHover = Mix(a, style.RGB(255, 255, 255), accentHoverMix)
+	p.AccentPressed = Mix(a, style.RGB(0, 0, 0), accentPressedMix)
 	p.AccentSoft = a.Alpha(float32(p.AccentSoft.A) / 255)
 	p.Selected = a.Alpha(float32(p.Selected.A) / 255)
 	p.OnAccent = onAccent(a)
@@ -108,8 +108,8 @@ func (p Palette) Accented(a ui.Color) Palette {
 // onAccent is the ink that reads on an accent face: white or black, whichever
 // has the higher WCAG contrast ratio. The design's accent is dark in the light
 // palette and light in the dark one, so a desktop accent cannot inherit either.
-func onAccent(a ui.Color) ui.Color {
-	white, black := ui.RGB(255, 255, 255), ui.RGB(0, 0, 0)
+func onAccent(a style.Color) style.Color {
+	white, black := style.RGB(255, 255, 255), style.RGB(0, 0, 0)
 	if contrastRatio(a, white) >= contrastRatio(a, black) {
 		return white
 	}
@@ -117,7 +117,7 @@ func onAccent(a ui.Color) ui.Color {
 }
 
 // contrastRatio is WCAG 2.1's (L1 + 0.05) / (L2 + 0.05).
-func contrastRatio(a, b ui.Color) float64 {
+func contrastRatio(a, b style.Color) float64 {
 	x, y := luminance(a), luminance(b)
 	if y > x {
 		x, y = y, x
@@ -127,7 +127,7 @@ func contrastRatio(a, b ui.Color) float64 {
 
 // luminance is WCAG 2.1's relative luminance: the sRGB channels linearised and
 // weighted.
-func luminance(c ui.Color) float64 {
+func luminance(c style.Color) float64 {
 	linear := func(v uint8) float64 {
 		s := float64(v) / 255
 		if s <= 0.04045 {

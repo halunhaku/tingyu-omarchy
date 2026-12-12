@@ -90,7 +90,7 @@ func TestRefreshKeepsPagesAndChangesRowKeys(t *testing.T) {
 	found := false
 	for i, track := range s.Library().Items() {
 		if track.ID == backend.tracks[0].ID {
-			key := s.Library().Table().Key(i).(RowKey)
+			key := s.Library().RowKeyFor(i)
 			if key.Rev != 1 {
 				t.Fatalf("row key %+v did not carry its revision", key)
 			}

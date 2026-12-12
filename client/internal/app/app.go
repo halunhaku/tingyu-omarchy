@@ -257,23 +257,25 @@ func (a *application) prepare() error {
 				}
 			}
 		}
-		lib, openErr := library.OpenWritable(ctx, a.path)
-		if library.ReadOnly() {
-			mode = "read-only (TINGYU_READ_ONLY)"
-			lib, openErr = library.Open(ctx, a.path)
-			a.logf("library: TINGYU_READ_ONLY is set; opening %s without writing it", a.path)
-		}
-		if openErr != nil {
-			loadErr = openErr
-		} else {
-			a.lib = lib
-			counts, countErr := lib.Counts(ctx)
-			if countErr != nil {
-				loadErr = fmt.Errorf("%s: %w", a.path, countErr)
+		if loadErr == nil {
+			lib, openErr := library.OpenWritable(ctx, a.path)
+			if library.ReadOnly() {
+				mode = "read-only (TINGYU_READ_ONLY)"
+				lib, openErr = library.Open(ctx, a.path)
+				a.logf("library: TINGYU_READ_ONLY is set; opening %s without writing it", a.path)
+			}
+			if openErr != nil {
+				loadErr = openErr
 			} else {
-				a.logf("library: %d tracks / %d albums / %d artists / %d playlists from %s (%s, user_version %d)",
-					counts.Tracks, counts.Albums, counts.Artists, counts.Playlists, a.path, mode, library.SchemaVersion)
-				a.startup.mark("library read")
+				a.lib = lib
+				counts, countErr := lib.Counts(ctx)
+				if countErr != nil {
+					loadErr = fmt.Errorf("%s: %w", a.path, countErr)
+				} else {
+					a.logf("library: %d tracks / %d albums / %d artists / %d playlists from %s (%s, user_version %d)",
+						counts.Tracks, counts.Albums, counts.Artists, counts.Playlists, a.path, mode, library.SchemaVersion)
+					a.startup.mark("library read")
+				}
 			}
 		}
 	}

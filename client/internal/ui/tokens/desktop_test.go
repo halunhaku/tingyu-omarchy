@@ -3,6 +3,7 @@ package tokens
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -11,12 +12,12 @@ import (
 // chosen by contrast rather than inherited from the red it replaced.
 func TestAccentedKeepsTheDesignsRecipe(t *testing.T) {
 	// tokyo-night's accent is a light blue, so black ink reads on it.
-	tokyo := ui.Hex("#7aa2f7")
+	tokyo := s.Hex("#7aa2f7")
 	p := Dark.Accented(tokyo)
 	if p.Accent != tokyo || p.Focus != tokyo {
 		t.Errorf("accent/focus = %v/%v, want %v", p.Accent, p.Focus, tokyo)
 	}
-	if p.OnAccent != ui.RGB(0, 0, 0) {
+	if p.OnAccent != s.RGB(0, 0, 0) {
 		t.Errorf("ink on %v = %v, want black", tokyo, p.OnAccent)
 	}
 	if p.AccentSoft.A != Dark.AccentSoft.A || p.Selected.A != Dark.Selected.A {
@@ -36,9 +37,9 @@ func TestAccentedKeepsTheDesignsRecipe(t *testing.T) {
 	}
 
 	// catppuccin-latte's mauve is dark enough that white ink reads on it.
-	latte := Light.Accented(ui.Hex("#8839ef"))
-	if latte.OnAccent != ui.RGB(255, 255, 255) {
-		t.Errorf("ink on %v = %v, want white", ui.Hex("#8839ef"), latte.OnAccent)
+	latte := Light.Accented(s.Hex("#8839ef"))
+	if latte.OnAccent != s.RGB(255, 255, 255) {
+		t.Errorf("ink on %v = %v, want white", s.Hex("#8839ef"), latte.OnAccent)
 	}
 }
 
@@ -101,7 +102,7 @@ func TestApplyWritesTheCornersAndAccent(t *testing.T) {
 		t.Errorf("theme radius = %v without a desktop reading, want %v", design.Radius, RadiusSM)
 	}
 
-	accent := ui.Hex("#7aa2f7")
+	accent := s.Hex("#7aa2f7")
 	themed := Light.Accented(accent).Apply(&ui.Theme{}, false, Corners{})
 	if themed.Accent != accent || themed.AccentText != Light.Accented(accent).OnAccent {
 		t.Errorf("theme accent = %v/%v, want the desktop's %v", themed.Accent, themed.AccentText, accent)
@@ -111,7 +112,7 @@ func TestApplyWritesTheCornersAndAccent(t *testing.T) {
 // TestDesktopDarkAndEqual covers the two readings the shell and the poller ask
 // of a Desktop.
 func TestDesktopDarkAndEqual(t *testing.T) {
-	a := Desktop{Theme: "tokyo-night", Mode: "dark", Accent: ui.Hex("#7aa2f7"), HasAccent: true}
+	a := Desktop{Theme: "tokyo-night", Mode: "dark", Accent: s.Hex("#7aa2f7"), HasAccent: true}
 	if !a.Dark() {
 		t.Errorf("tokyo-night (%q) is not dark", a.Mode)
 	}
@@ -126,7 +127,7 @@ func TestDesktopDarkAndEqual(t *testing.T) {
 	if a.Equal(b) {
 		t.Errorf("a change of rounding went unnoticed")
 	}
-	if c := (Desktop{Theme: a.Theme, Mode: a.Mode, Accent: ui.Hex("#7aa2f8"), HasAccent: true}); a.Equal(c) {
+	if c := (Desktop{Theme: a.Theme, Mode: a.Mode, Accent: s.Hex("#7aa2f8"), HasAccent: true}); a.Equal(c) {
 		t.Errorf("a change of accent went unnoticed")
 	}
 	if got := (Desktop{Rounding: 4, HasRounding: true}).Corners(); got != (Corners{Rounding: 4, Known: true}) {

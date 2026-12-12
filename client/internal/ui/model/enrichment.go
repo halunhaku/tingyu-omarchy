@@ -92,6 +92,7 @@ func (s *State) SetEnrichment(view EnrichmentView) {
 		view.UpdatedAt = s.now
 	}
 	s.enrichment = view
+	s.BumpData()
 }
 
 // BeginEnrichment marks the panel as running before the app answers, so the
@@ -109,6 +110,7 @@ func (s *State) BeginEnrichment() {
 	view.Stopped = ""
 	view.Message = ""
 	s.enrichment = view
+	s.BumpData()
 	s.metadata().EnrichAll()
 }
 
@@ -148,12 +150,14 @@ func (s *State) AIError() string { return s.aiError }
 func (s *State) SetAISettings(settings metadata.AISettings, errMsg string) {
 	s.ai = settings
 	s.aiError = errMsg
+	s.BumpData()
 }
 
 // SaveAISettings asks the app to persist the settings. The panel shows the
 // result; a Keychain failure never discards what the user typed.
 func (s *State) SaveAISettings(next metadata.AISettings) {
 	s.ai = next
+	defer s.BumpData()
 	if s.metadata() == nil {
 		s.aiError = "本次构建未接入元数据补全"
 		return
@@ -233,13 +237,18 @@ func (s *State) OpenMatch(track library.Track) {
 	if s.metadata() == nil {
 		s.match.Loading = false
 		s.match.Error = "本次构建未接入元数据补全"
+		s.BumpOverlay()
 		return
 	}
+	s.BumpOverlay()
 	s.metadata().LoadMatchCandidates(track)
 }
 
 // CloseMatch hides the dialog.
-func (s *State) CloseMatch() { s.match.Open = false }
+func (s *State) CloseMatch() {
+	s.match.Open = false
+	s.BumpOverlay()
+}
 
 // SearchMatch searches with the edited fields, keeping the original write target.
 func (s *State) SearchMatch() {
@@ -248,10 +257,12 @@ func (s *State) SearchMatch() {
 	}
 	if strings.TrimSpace(s.match.Title) == "" {
 		s.match.Error = "请先填写歌名再搜索"
+		s.BumpOverlay()
 		return
 	}
 	if s.metadata() == nil {
 		s.match.Error = "本次构建未接入元数据补全"
+		s.BumpOverlay()
 		return
 	}
 	track := s.match.Track
@@ -264,6 +275,7 @@ func (s *State) SearchMatch() {
 	s.match.Candidates = nil
 	s.match.AISuggestion = nil
 	s.match.Selected = -1
+	s.BumpOverlay()
 	s.metadata().LoadMatchCandidates(track)
 }
 
@@ -290,6 +302,7 @@ func (s *State) SetMatchCandidates(candidates []MatchCandidate, errMsg string) {
 	} else {
 		s.match.Message = ""
 	}
+	s.BumpOverlay()
 }
 
 // UseMatchCandidate copies a candidate into the editable fields.
@@ -302,6 +315,7 @@ func (s *State) UseMatchCandidate(index int) {
 	s.match.Title = candidate.Title
 	s.match.Artist = candidate.Artist
 	s.match.Album = candidate.Album
+	s.BumpOverlay()
 }
 
 // ApplyMatch writes the editable fields back through the app.
@@ -311,6 +325,7 @@ func (s *State) ApplyMatch() {
 	}
 	if s.metadata() == nil {
 		s.match.Error = "本次构建未接入元数据补全"
+		s.BumpOverlay()
 		return
 	}
 	coverURL := ""
@@ -319,6 +334,7 @@ func (s *State) ApplyMatch() {
 	}
 	s.match.Busy = true
 	s.match.Message = "正在写入…"
+	s.BumpOverlay()
 	s.metadata().ApplyManualMatch(s.match.Track, s.match.Title, s.match.Artist, s.match.Album, coverURL)
 }
 
@@ -330,6 +346,7 @@ func (s *State) MatchApplied(message string) {
 	if message == "" {
 		message = "已写入人工匹配的元数据"
 	}
+	s.BumpOverlay()
 	s.SetNotice(message)
 }
 
@@ -338,4 +355,5 @@ func (s *State) MatchFailed(message string) {
 	s.match.Busy = false
 	s.match.Message = ""
 	s.match.Error = message
+	s.BumpOverlay()
 }

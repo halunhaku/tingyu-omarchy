@@ -69,10 +69,14 @@ func (s *State) OpenPalette() {
 	s.palette.Selected = 0
 	s.palette.pending = time.Time{}
 	s.buildPalette()
+	s.BumpOverlay()
 }
 
 // ClosePalette closes it.
-func (s *State) ClosePalette() { s.palette.Open = false }
+func (s *State) ClosePalette() {
+	s.palette.Open = false
+	s.BumpOverlay()
+}
 
 // Palette returns the palette state.
 func (s *State) Palette() *PaletteState { return &s.palette }
@@ -93,6 +97,7 @@ func (p *PaletteState) Tick(now time.Time, s *State) {
 		p.Query = strings.TrimSpace(p.Input)
 		p.Selected = 0
 		s.buildPalette()
+		s.BumpOverlay()
 	}
 }
 

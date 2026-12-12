@@ -32,14 +32,17 @@ func (s *State) BeginAIBatch(tagsOnly bool) {
 	}
 	if !s.ai.Ready() {
 		s.aiBatch.Message = "请先启用并保存 AI 配置，再开始批量识别"
+		s.BumpData()
 		return
 	}
 	a, ok := s.metadata().(AIBatchActions)
 	if !ok {
 		s.aiBatch.Message = "本次构建未接入批量 AI 识别"
+		s.BumpData()
 		return
 	}
 	s.aiBatch = AIBatchState{RequestID: s.aiBatch.RequestID + 1, Running: true, Message: "正在读取待识别歌曲；识别阶段不会写入曲库…"}
+	s.BumpData()
 	a.StartAIBatch(s.aiBatch.RequestID, tagsOnly)
 }
 func (s *State) SetAIBatch(id uint64, view AIBatchState) {
@@ -49,6 +52,7 @@ func (s *State) SetAIBatch(id uint64, view AIBatchState) {
 	view.RequestID = id
 	view.Rows = append([]AIBatchRow(nil), view.Rows...)
 	s.aiBatch = view
+	s.BumpData()
 }
 func (s *State) ConfirmAIBatch() {
 	if s.aiBatch.Running {
@@ -66,17 +70,20 @@ func (s *State) ConfirmAIBatch() {
 	}
 	if len(rows) == 0 {
 		s.aiBatch.Message = "请先勾选需要采用的识别建议"
+		s.BumpData()
 		return
 	}
 	s.aiBatch.RequestID++
 	s.aiBatch.Running, s.aiBatch.Applying = true, true
 	s.aiBatch.Done, s.aiBatch.Total = 0, len(rows)
 	s.aiBatch.Message = "正在使用已确认的建议搜索并补全；已完成的写入会保留"
+	s.BumpData()
 	a.ApplyAIBatch(s.aiBatch.RequestID, rows)
 }
 func (s *State) CancelBatchAI() {
 	if a, ok := s.metadata().(AIBatchActions); ok && s.aiBatch.Running {
 		s.aiBatch.Message = "正在取消；已完成的结果会保留…"
+		s.BumpData()
 		a.CancelAIBatch()
 	}
 }

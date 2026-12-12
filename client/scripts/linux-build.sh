@@ -37,8 +37,10 @@ fi
 
 # CGO off is a MyGo premise: the GTK, WebKitGTK and libmpv libraries are
 # loaded at run time through purego, so the binary needs no C toolchain.
+# Keep source paths (no -trimpath) so MyGo 1.0 native modules (e.g. sqlite)
+# can locate their module directory at runtime in local builds.
 mkdir -p build
-CGO_ENABLED=0 "$go_bin" build -trimpath -o build/tingyu .
+CGO_ENABLED=0 "$go_bin" build -o build/tingyu .
 echo "已构建：$(pwd)/build/tingyu"
 echo "启动：./build/tingyu"
 echo "带日志启动：TINGYU_STARTUP_LOG=build/tingyu.log ./build/tingyu"

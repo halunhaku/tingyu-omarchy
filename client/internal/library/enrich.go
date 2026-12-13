@@ -258,3 +258,23 @@ func (l *Library) applyEnrichment(ctx context.Context, id string, fields Enrichm
 func (l *Library) ManualMatch(ctx context.Context, id string, fields EnrichmentFields) (bool, error) {
 	return l.ApplyEnrichment(ctx, id, fields)
 }
+
+// WithMatch returns a copy with only the reviewed nonempty manual fields changed.
+func (tr Track) WithMatch(f EnrichmentFields) Track {
+	if f.Title != "" {
+		tr.Title = f.Title
+	}
+	if f.Artist != "" {
+		tr.Artist = f.Artist
+	}
+	if f.Album != "" {
+		tr.Album = f.Album
+	}
+	if f.CoverArtPath != "" {
+		tr.CoverArtPath, tr.CoverArtURL = f.CoverArtPath, f.CoverArtURL
+	}
+	if f.Lyrics != "" {
+		tr.Lyrics = f.Lyrics
+	}
+	return tr
+}

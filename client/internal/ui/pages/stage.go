@@ -143,8 +143,8 @@ func stageTopBar(d components.Design, s *model.State, track *library.Track) {
 		fav.OnClick(func() {
 			s.ToggleFavorite(*track)
 		})
-		match := d.GlassIconButton(components.IconSearch, 34, tokens.IconCompact, d.P.TextSecondary, "匹配元数据")
-		match.Tooltip("匹配元数据…")
+		match := d.GlassIconButton(components.IconSearch, 34, tokens.IconCompact, d.P.TextSecondary, "匹配歌曲与歌词")
+		match.Tooltip("匹配歌曲与歌词…")
 		match.OnClick(func() {
 			s.OpenMatch(*track)
 		})
@@ -306,7 +306,7 @@ func stageProgress(d components.Design, s *model.State, v *stageView, track *lib
 				return model.FormatDuration(time.Duration(seekFrac.Get() * currentEnd() * float64(time.Second)))
 			}
 			return model.FormatDuration(s.Player().Snapshot.Position)
-		})).Style(style.FontSize(11), style.FontWeight(500), style.LineHeight(1.30), style.LetterSpacing(0.2), style.TextColor(d.P.TextTertiary))
+		})).Style(style.FontSize(12), style.FontWeight(500), style.LineHeight(1.30), style.LetterSpacing(0.2), style.TextColor(d.P.TextTertiary))
 		ui.Spacer()
 		tokens.Tabular(ui.Text(func() string {
 			_ = s.PlayerVersion()
@@ -315,7 +315,7 @@ func stageProgress(d components.Design, s *model.State, v *stageView, track *lib
 				duration = track.Duration
 			}
 			return model.FormatDuration(duration)
-		})).Style(style.FontSize(11), style.FontWeight(500), style.LineHeight(1.30), style.LetterSpacing(0.2), style.TextColor(d.P.TextTertiary))
+		})).Style(style.FontSize(12), style.FontWeight(500), style.LineHeight(1.30), style.LetterSpacing(0.2), style.TextColor(d.P.TextTertiary))
 	})
 }
 
@@ -528,19 +528,19 @@ func stageLyricWindow(d components.Design, s *model.State) {
 			if dist < 0 {
 				dist = -dist
 			}
-			alpha := float32(0.62)
+			alpha := float32(0.85)
 			if current >= 0 {
 				switch {
 				case i < current && dist == 1:
-					alpha = 0.44
+					alpha = 0.82
 				case i < current:
-					alpha = 0.30
+					alpha = 0.67
 				case dist == 1:
-					alpha = 0.64
+					alpha = 1
 				case dist == 2:
-					alpha = 0.46
+					alpha = 0.87
 				default:
-					alpha = 0.32
+					alpha = 0.74
 				}
 			}
 			row := ui.Row().Style(

@@ -120,6 +120,10 @@ func (b *LyricBrowser) Search(ctx context.Context, query LyricsQuery) ([]LyricCa
 			return out[i].Score > out[j].Score
 		}
 		a, c := out[i].Candidate, out[j].Candidate
+		// Prefer QQ only after recording quality, without inflating the displayed score.
+		if a.Provider != c.Provider && (a.Provider == "qqmusic" || c.Provider == "qqmusic") {
+			return a.Provider == "qqmusic"
+		}
 		return a.Provider+"/"+a.SourceID < c.Provider+"/"+c.SourceID
 	})
 	sort.Strings(failures)

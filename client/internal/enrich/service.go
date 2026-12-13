@@ -343,11 +343,8 @@ func (s *Service) enrichTargets(ctx context.Context, limit int, progress func(Pa
 	return summary
 }
 
-// ManualMatch writes a user's override: the fields they chose, the cover of the
-// candidate they picked, and — when the track still has no lyrics — a lyric
-// lookup against the chosen metadata. It never touches the session quota:
-// a human action is not the automatic pass.
-func (s *Service) ManualMatch(ctx context.Context, track library.Track, title, artist, album, coverURL string) Result {
+// ManualMatch only writes reviewed fields. Empty lyrics preserve the current text.
+func (s *Service) ManualMatch(ctx context.Context, track library.Track, title, artist, album, coverURL, lyrics string) Result {
 	result := Result{TrackID: track.ID, Title: track.Title}
 	if s == nil || s.Library == nil || s.Enricher == nil {
 		result.Err = errors.New("enrich: service is not configured")
@@ -371,19 +368,16 @@ func (s *Service) ManualMatch(ctx context.Context, track library.Track, title, a
 			fields.CoverArtURL = coverURL
 		}
 	}
-	if strings.TrimSpace(track.Lyrics) == "" {
-		query := metadata.LyricsQuery{Title: fields.Title, Artist: fields.Artist, Album: fields.Album, Duration: track.Duration}
-		if query.Title == "" {
-			query.Title = track.Title
-		}
-		text, err := s.Enricher.FetchLyrics(ctx, query)
-		if err != nil {
-			s.logf("enrich: manual lyrics for %q: %v", track.Title, err)
-		}
-		fields.Lyrics = text
-		result.Sources = []string{"manual"}
+	fields.Lyrics = lyrics
+	var changed bool
+	var err error
+	if guarded, ok := s.Library.(interface {
+		ApplyEnrichmentUnchanged(context.Context, library.Track, library.EnrichmentFields) (bool, error)
+	}); ok {
+		changed, err = guarded.ApplyEnrichmentUnchanged(ctx, track, fields)
+	} else {
+		changed, err = s.Library.ApplyEnrichment(ctx, track.ID, fields)
 	}
-	changed, err := s.Library.ApplyEnrichment(ctx, track.ID, fields)
 	if err != nil {
 		result.Err = err
 		return result

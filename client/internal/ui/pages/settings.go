@@ -114,7 +114,7 @@ func settingsRow(d components.Design, label, help string, control func(), divide
 		ui.Column().Style(style.Gap(tokens.Space2), style.Grow(1)).Children(func() {
 			d.Text(tokens.Body, label).Style(style.FontWeight(500), style.TextColor(d.P.TextPrimary))
 			if help != "" {
-				d.Text(tokens.NumSm, help).Style(style.TextColor(d.P.TextTertiary), style.Wrap(true))
+				d.Text(tokens.Small, help).Style(style.TextColor(d.P.TextSecondary), style.Wrap(true))
 			}
 		})
 		if control != nil {

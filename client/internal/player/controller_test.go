@@ -654,3 +654,15 @@ func TestRepeatAllWrapDoesNotPublishACompletedState(t *testing.T) {
 		}
 	}
 }
+
+func TestRefreshMatchPreservesPublishedSnapshot(t *testing.T) {
+	tr := library.Track{ID: "a", Title: "old", Lyrics: "old"}
+	c := Controller{queue: []library.Track{tr, tr}, original: []library.Track{tr}}
+	c.currentTrack = &c.queue[0]
+	c.update.Track = c.currentTrack
+	old := c.Snapshot()
+	c.RefreshMatch("a", library.EnrichmentFields{Title: "new", Lyrics: "reviewed"})
+	if old.Track.Title != "old" || c.Snapshot().Track.Title != "new" || c.Queue()[1].Lyrics != "reviewed" || c.original[0].Lyrics != "reviewed" {
+		t.Fatal("match did not preserve old snapshot and refresh all queue entries")
+	}
+}

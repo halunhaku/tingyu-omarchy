@@ -45,11 +45,11 @@ func LyricsView(d Design, s *model.State) {
 			Empty(d, IconLyrics, "未在播放", "从曲库中选一首歌，歌词会随播放高亮。", nil)
 			return
 		}
-		d.Button("搜索歌词 / 导入").OnClick(func() {
-			s.OpenLyricSearch(track)
+		d.Button("匹配歌曲与歌词").OnClick(func() {
+			s.OpenMatch(track)
 		})
 		if len(lyrics.Lines) == 0 && lyrics.Plain == "" {
-			Empty(d, IconLyrics, "未找到歌词", "点击「搜索歌词 / 导入」查找多个来源，或导入、粘贴歌词。", nil)
+			Empty(d, IconLyrics, "未找到歌词", "点击「匹配歌曲与歌词」查找多个来源，或导入、粘贴歌词。", nil)
 			return
 		}
 		if !lyrics.Synced {

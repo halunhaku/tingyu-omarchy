@@ -88,3 +88,18 @@ func TestExtraAutomaticLyricsSkipsWrongSingerVersionAndDuration(t *testing.T) {
 		t.Fatalf("text=%q fetched=%v error=%v", text, source.fetched, err)
 	}
 }
+
+func TestSearchPrefersQQOnlyForEquivalentMatches(t *testing.T) {
+	q := LyricsQuery{Title: "Song", Artist: "Artist", Duration: 200 * time.Second}
+	source := &lyricTestSource{hits: []Candidate{
+		{Provider: "netease", Title: "Song", Artist: q.Artist, Duration: q.Duration, SourceID: "original"},
+		{Provider: "qqmusic", Title: "Song (Live)", Artist: q.Artist, Duration: q.Duration, SourceID: "live"},
+		{Provider: "qqmusic", Title: "Song", Artist: q.Artist, Duration: q.Duration, SourceID: "qq-original"},
+		{Provider: "qqmusic", Title: "Song", Artist: q.Artist, Duration: 250 * time.Second, SourceID: "long"},
+	}}
+	b := LyricBrowser{Sources: []LyricSource{{Searcher: source}}}
+	hits, _ := b.Search(context.Background(), q)
+	if len(hits) != 4 || hits[0].Candidate.SourceID != "qq-original" || hits[1].Candidate.SourceID != "original" || hits[0].Score != hits[1].Score {
+		t.Fatalf("unexpected ranking: %+v", hits)
+	}
+}

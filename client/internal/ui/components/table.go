@@ -479,12 +479,10 @@ func trackMenu(m *ui.Menu, state *model.State, track library.Track, playlistID s
 			state.MovePlaylistItem(row, row+1)
 		})
 	}
-	m.Item("匹配元数据…").OnClick(func() {
+	m.Item("匹配歌曲与歌词…").OnClick(func() {
 		state.OpenMatch(track)
 	})
-	m.Item("搜索歌词…").OnClick(func() {
-		state.OpenLyricSearch(track)
-	})
+
 	m.Separator()
 	reveal := m.Item("显示所在文件夹")
 	if track.FilePath == "" || track.FilePath[0] != '/' {

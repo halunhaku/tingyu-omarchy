@@ -388,3 +388,21 @@ func TestStageFrameBudget(t *testing.T) {
 // painted reports whether a frame built anything, so a silently skipped draw
 // cannot make the budget look good.
 func painted(tt *ui.Tester) bool { return tt.Image() != nil }
+
+func TestLibraryCompactShelfLeavesFiveTracksVisible(t *testing.T) {
+	tracks := perfTracks(80)
+	for i := range tracks {
+		tracks[i].CoverArtPath = fmt.Sprintf("/covers/%03d.jpg", i)
+	}
+	_, m := newLibrary(t, tracks)
+	tt := ui.NewTester(m.View, DefaultWidth, DefaultHeight)
+	frame(tt)
+	tt.Resize(900, 600)
+	frame(tt)
+	shelf, found := tt.Find("最近添加")
+	fifth, ok := tt.Find("长列表曲目 00004")
+	footer, loaded := tt.Find("加载更多")
+	if !found || !ok || !loaded || fifth.Y < shelf.Y+shelf.H || fifth.Y+fifth.H > footer.Y {
+		t.Fatalf("compact shelf=%+v fifth track=%+v footer=%+v", shelf, fifth, footer)
+	}
+}

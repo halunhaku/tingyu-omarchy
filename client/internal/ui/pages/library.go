@@ -14,7 +14,7 @@ import (
 )
 
 // Library is the song library (§4.3): the page header, the "最近添加" shelf of
-// six albums, the track table and the honest footer.
+// recent albums, the track table and the honest footer.
 func Library(d components.Design, s *model.State) {
 	c := ui.Current()
 	list := s.Library()
@@ -23,7 +23,7 @@ func Library(d components.Design, s *model.State) {
 
 	actions := func() {
 		ui.Show(func() bool { return sizeReader.Get().Width >= 1000 }, func() {
-			d.SearchBoxSynced(&query, list.Version, "搜索曲库", "搜索曲库", 200, false,
+			d.SearchBoxSynced(&query, list.Version, "搜索曲库", "筛选当前列表", 200, false,
 				func() { list.SetQuery(query) }, nil, nil)
 		})
 		SortMenu(d, list)
@@ -113,7 +113,6 @@ func Library(d components.Design, s *model.State) {
 					ShowSource: s.HasMultipleSources(),
 					Lead: func() {
 						RecentShelf(d, s)
-						ui.Box().Style(style.Height(tokens.Space20))
 					},
 				})
 				ui.Dynamic(func() {
@@ -130,7 +129,7 @@ func librarySummary(s *model.State, total int) string {
 		return ""
 	}
 	line := model.FormatCount(total, "首")
-	if name := s.SourceName(s.SourceFilter()); name != "" {
+	if name := s.SourceName(s.SourceFilter()); s.SourceFilter() != "" && name != "" {
 		line += " · " + name
 	}
 	if albums := s.Counts().Albums; albums > 0 {
@@ -141,7 +140,7 @@ func librarySummary(s *model.State, total int) string {
 
 const shelfRows = 3 * model.PageSize
 
-// RecentShelf is the six-cover "最近添加" shelf (§4.3).
+// RecentShelf is the responsive "最近添加" shelf (§4.3).
 func RecentShelf(d components.Design, s *model.State) {
 	c := ui.Current()
 	sizeReader := c.Size()
@@ -151,7 +150,16 @@ func RecentShelf(d components.Design, s *model.State) {
 		if !recent.Done() && !recent.Loading() && recent.Loaded() < shelfRows && recent.Total() > recent.Loaded() {
 			c.After(0, func() { recent.RequestRowsUpTo(shelfRows) })
 		}
-		count := shelfCountFor(d, sizeReader.Get().Width)
+		size := sizeReader.Get()
+		compact := size.Height < 710
+		avail := size.Width - d.SidebarWidth() - 2*d.PagePadding()
+		gap := tokens.Space20
+		target := tokens.CoverShelf
+		if compact {
+			gap, target = tokens.Space12, 184
+		}
+		count := max(1, int((avail+gap)/(target+gap)))
+		cardWidth := min(target+40, (avail+gap)/float32(count)-gap)
 		albums := recentAlbums(s, count)
 		if len(albums) == 0 {
 			return
@@ -159,73 +167,77 @@ func RecentShelf(d components.Design, s *model.State) {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
 			d.Text(tokens.H3, "最近添加").Style(style.TextColor(d.P.TextPrimary))
 			ui.Spacer()
-			d.Text(tokens.Label, "查看全部").Style(
-				style.TextColor(d.P.TextTertiary),
+			d.Text(tokens.Caption, "全部专辑 ›").Focusable().Style(
+				style.TextColor(d.P.TextSecondary),
 				style.Cursor(style.CursorPointer),
 				style.Hover(style.TextColor(d.P.Accent)),
 			).OnClick(func() { s.OpenPage(model.PageAlbums) })
 		})
 		ui.Box().Style(style.Height(tokens.Space12))
-		ui.Row().Style(style.Width(style.Fill), style.Gap(tokens.Space20)).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Gap(gap)).Children(func() {
 			for _, album := range albums {
 				album := album
+				if compact {
+					ui.Row().Style(style.Width(cardWidth), style.Align(style.Center), style.Gap(tokens.Space8),
+						style.Radius(d.Radius(tokens.RadiusSM)), style.Cursor(style.CursorPointer),
+						style.Hover(style.Background(d.P.Hover))).Group().Focusable().OnClick(func() { s.OpenAlbum(album) }).Children(func() {
+						shelfCover(d, s, album, 44)
+						ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+							d.Text(tokens.Caption, album.Name).Style(style.TextColor(d.P.TextPrimary), style.SingleLine(true))
+							d.Text(tokens.Label, album.Artist).Style(style.TextColor(d.P.TextSecondary), style.SingleLine(true))
+						})
+					})
+					continue
+				}
 				card := ui.Column().Style(
-					style.Width(tokens.CoverShelf),
-					style.Gap(tokens.Space8),
+					style.Width(cardWidth),
+					style.Gap(tokens.Space6),
 					style.Cursor(style.CursorPointer),
 					style.Pressed(style.Scale(0.98)),
 				).Group().Focusable()
 				card.OnClick(func() { s.OpenAlbum(album) })
 				card.Children(func() {
-					ui.Box().Style(style.Width(tokens.CoverShelf), style.Height(tokens.CoverShelf)).Children(func() {
-						components.Cover(d, s, album.Cover, tokens.CoverShelf, d.Radius(tokens.RadiusMD)).Style(
-							d.CoverShadow(),
-							style.GroupHover(d.CoverHoverShadow()),
-						)
-						badge := ui.Box().Style(
-							style.Position(style.Absolute),
-							style.Right(8),
-							style.Bottom(8),
-							style.Width(28),
-							style.Height(28),
-							style.Radius(14),
-							ui.GradientFill(ui.LinearGradient{
-								From:  d.P.AccentHover,
-								To:    d.P.AccentPressed,
-								Angle: 145,
-							}),
-							style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 12, Spread: -2, Color: style.RGBA(0, 0, 0, 0.35)}),
-							style.Align(style.Center),
-							style.Justify(style.Center),
-							style.Opacity(0),
-							style.GroupHover(style.Opacity(1)),
-						)
-						badge.OnClick(func() {
-							PlayAll(s, s.AlbumTracks(album))
-						})
-						badge.Children(func() {
-							ui.Icon(components.IconPlay).Style(style.FontSize(13), style.TextColor(d.P.OnAccent))
-						})
-					})
+					shelfCover(d, s, album, cardWidth)
 					d.Text(tokens.Caption, album.Name).Style(style.TextColor(d.P.TextPrimary), style.SingleLine(true))
-					ui.Text(album.Artist).Style(style.FontSize(11), style.LineHeight(1.3), style.TextColor(d.P.TextTertiary), style.SingleLine(true))
+					ui.Text(album.Artist).Style(style.FontSize(12), style.LineHeight(1.3), style.TextColor(d.P.TextSecondary), style.SingleLine(true))
 				})
 			}
 		})
+		ui.Box().Style(style.Height(tokens.Space16))
 	})
 }
 
-func shelfCountFor(d components.Design, width float32) int {
-	avail := width - d.SidebarWidth() - 2*d.PagePadding()
-	const gap = tokens.Space20
-	count := int((avail + gap) / (tokens.CoverShelf + gap))
-	if count < 1 {
-		return 1
-	}
-	if count > 6 {
-		return 6
-	}
-	return count
+func shelfCover(d components.Design, s *model.State, album model.Album, size float32) {
+	ui.Box().Style(style.NoShrink(true), style.Width(size), style.Height(size)).Children(func() {
+		components.Cover(d, s, album.Cover, size, d.Radius(tokens.RadiusMD)).Style(
+			d.CoverShadow(),
+			style.GroupHover(d.CoverHoverShadow()),
+		)
+		badge := ui.Box().Style(
+			style.Position(style.Absolute),
+			style.Right(8),
+			style.Bottom(8),
+			style.Width(28),
+			style.Height(28),
+			style.Radius(14),
+			ui.GradientFill(ui.LinearGradient{
+				From:  d.P.AccentHover,
+				To:    d.P.AccentPressed,
+				Angle: 145,
+			}),
+			style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 12, Spread: -2, Color: style.RGBA(0, 0, 0, 0.35)}),
+			style.Align(style.Center),
+			style.Justify(style.Center),
+			style.Opacity(0),
+			style.GroupHover(style.Opacity(1)),
+		)
+		badge.OnClick(func() {
+			PlayAll(s, s.AlbumTracks(album))
+		})
+		badge.Children(func() {
+			ui.Icon(components.IconPlay).Style(style.FontSize(13), style.TextColor(d.P.OnAccent))
+		})
+	})
 }
 
 func recentAlbums(s *model.State, want int) []model.Album {

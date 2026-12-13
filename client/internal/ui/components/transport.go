@@ -89,7 +89,7 @@ func Transport(d Design, s *model.State) {
 			if narrowMemo.Get() {
 				padding = tokens.Space16
 			}
-			return style.Padding(tokens.Space6, padding)
+			return style.Padding(tokens.Space6, padding, tokens.Space12, padding)
 		}),
 		style.BorderColor(d.HairlineColor()),
 		style.BorderWidth(1, 0, 0, 0),
@@ -107,7 +107,7 @@ func Transport(d Design, s *model.State) {
 			}),
 			style.Align(style.Center),
 		).Children(func() {
-			// Now playing: 48 cover, 13/500 title, 13 artist; both open the stage.
+			// Now playing: 48 cover, bold title, 13 artist; both open the stage.
 			trackKey := ui.NewMemo(func() string {
 				_ = s.PlayerVersion()
 				if tr := s.Player().Track; tr != nil {
@@ -118,9 +118,9 @@ func Transport(d Design, s *model.State) {
 			ui.Box().Style(
 				style.Dynamic(func() style.Attr {
 					if narrowMemo.Get() {
-						return style.Width(160)
+						return style.Width(184)
 					}
-					return style.Width(220)
+					return style.Width(244)
 				}),
 				style.NoShrink(true),
 			).Children(func() {
@@ -148,7 +148,7 @@ func Transport(d Design, s *model.State) {
 							)
 							cover.OnClick(s.OpenStage)
 							ui.Column().Style(style.Gap(2), style.Grow(1), style.MinWidth(0)).Children(func() {
-								d.Text(tokens.Caption, track.Title).Style(
+								d.Text(tokens.Body, track.Title).Style(
 									style.SingleLine(true),
 									style.FontWeight(600),
 									style.TextColor(d.P.TextPrimary),
@@ -198,7 +198,7 @@ func Transport(d Design, s *model.State) {
 					).Label(shuffleLabel).Tooltip(shuffleLabel)
 					shuffle.Children(func() {
 						ui.Icon(IconShuffle).Style(
-							style.FontSize(tokens.IconCompact),
+							style.FontSize(tokens.IconNormal),
 							style.TextColor(func() style.Color {
 								_ = s.PlayerVersion()
 								if s.Shuffle() {
@@ -240,7 +240,7 @@ func Transport(d Design, s *model.State) {
 							To:    d.P.AccentPressed,
 							Angle: 145,
 						}),
-						style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: -3, Color: d.P.Accent.Alpha(0.50)}),
+						style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: -3, Color: d.P.Accent.Alpha(0.32)}),
 						style.Align(style.Center),
 						style.Justify(style.Center),
 						style.Cursor(style.CursorPointer),
@@ -295,7 +295,7 @@ func Transport(d Design, s *model.State) {
 					).Label(repeatLabel).Tooltip(repeatTip)
 					repeat.Children(func() {
 						ui.Icon(IconRepeat).Style(
-							style.FontSize(tokens.IconCompact),
+							style.FontSize(tokens.IconNormal),
 							style.TextColor(func() style.Color {
 								_ = s.PlayerVersion()
 								if s.Repeat() != player.RepeatOff {
@@ -326,7 +326,7 @@ func Transport(d Design, s *model.State) {
 				transportButton(d, IconUp, 32, d.P.TextSecondary, "打开播放舞台", s.OpenStage)
 				ui.Show(showVolumeMemo.Get, func() {
 					ui.Row().Style(style.Gap(tokens.Space8), style.Align(style.Center)).Children(func() {
-						ui.Icon(IconVolume).Style(style.FontSize(15), style.TextColor(d.P.TextTertiary))
+						ui.Icon(IconVolume).Style(style.FontSize(18), style.TextColor(d.P.TextTertiary))
 						ui.Slider(volSig, 0, 1).Style(style.Width(80)).Label("音量").OnChange(func() {
 							vol := volSig.Peek()
 							s.SetVolume(vol)
@@ -346,7 +346,7 @@ func Transport(d Design, s *model.State) {
 					return model.FormatDuration(time.Duration(seekFrac.Get() * currentEnd() * float64(time.Second)))
 				}
 				return model.FormatDuration(s.Player().Snapshot.Position)
-			})).Style(style.FontSize(11), style.FontWeight(500), style.LineHeight(1.30), style.LetterSpacing(0.2), style.TextColor(d.P.TextTertiary))
+			})).Style(style.FontSize(12), style.FontWeight(500), style.LineHeight(1.30), style.LetterSpacing(0.2), style.TextColor(d.P.TextTertiary))
 
 			slider := ui.Slider(seekFrac, 0, 1).Style(style.Grow(1)).Label("播放进度")
 			slider.OnPress(func(down bool) {
@@ -382,7 +382,7 @@ func Transport(d Design, s *model.State) {
 					duration = update.Track.Duration
 				}
 				return model.FormatDuration(duration)
-			})).Style(style.FontSize(11), style.FontWeight(500), style.LineHeight(1.30), style.LetterSpacing(0.2), style.TextColor(d.P.TextTertiary))
+			})).Style(style.FontSize(12), style.FontWeight(500), style.LineHeight(1.30), style.LetterSpacing(0.2), style.TextColor(d.P.TextTertiary))
 		})
 	})
 }

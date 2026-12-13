@@ -15,8 +15,8 @@ import (
 
 func (a *application) lyricBrowser() *metadata.LyricBrowser {
 	http := &metadata.HTTP{Client: a.metadataHTTP, UA: metadata.DefaultUserAgent}
-	qq, netease := metadata.NewQQMusic(http), metadata.NewNetEase(http)
-	return &metadata.LyricBrowser{LRCLIB: metadata.NewLRCLIB(http), Sources: []metadata.LyricSource{{Searcher: netease, Lyrics: netease}, {Searcher: qq, Lyrics: qq}}}
+	qq, netease, kugou := metadata.NewQQMusic(http), metadata.NewNetEase(http), metadata.NewKugou(http)
+	return &metadata.LyricBrowser{LRCLIB: metadata.NewLRCLIB(http), Sources: []metadata.LyricSource{{Searcher: netease, Lyrics: netease}, {Searcher: qq, Lyrics: qq}, {Searcher: kugou, Lyrics: kugou}}}
 }
 func (a *application) SearchLyricCandidates(track library.Track, query metadata.LyricsQuery, id uint64) {
 	go func() {
@@ -33,6 +33,8 @@ func (a *application) SearchLyricCandidates(track library.Track, query metadata.
 				switch source {
 				case "qqmusic":
 					labels = append(labels, "QQ 音乐")
+				case "kugou":
+					labels = append(labels, "酷狗")
 				case "netease":
 					labels = append(labels, "网易云")
 				default:

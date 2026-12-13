@@ -77,8 +77,8 @@ const (
 	// StageContentGap is the gap between the stage's cover column and its
 	// lyrics column (§4.3).
 	StageContentGap float32 = 72
-	// CoverShelf is the "最近添加" cover card (§4.3).
-	CoverShelf float32 = 104
+	// CoverShelf is the minimum expanded "最近添加" cover size (§4.3).
+	CoverShelf float32 = 126
 	// ToolbarControl is the height of every control in a page's toolbar (§10-8).
 	ToolbarControl float32 = 32
 	// SidebarItem is the sidebar's row height (§10-1: 44 → 34).
@@ -227,7 +227,7 @@ var Light = Palette{
 	BorderStrong:        style.Hex("#CFCFC6"),
 	TextPrimary:         style.Hex("#17171A"),
 	TextSecondary:       style.Hex("#5E5E63"),
-	TextTertiary:        style.Hex("#6A6A71"),
+	TextTertiary:        style.Hex("#62626A"),
 	TextDisabled:        style.Hex("#A9A9AE"),
 	Accent:              style.Hex("#B01B2E"),
 	AccentHover:         style.Hex("#C0182B"),
@@ -265,7 +265,7 @@ var Dark = Palette{
 	BorderStrong:        style.Hex("#3B3B43"),
 	TextPrimary:         style.Hex("#F3F3F5"),
 	TextSecondary:       style.Hex("#A0A0A8"),
-	TextTertiary:        style.Hex("#7C7C85"),
+	TextTertiary:        style.Hex("#92929C"),
 	TextDisabled:        style.Hex("#5A5A62"),
 	Accent:              style.Hex("#F26D7E"),
 	AccentHover:         style.Hex("#FF8A97"),

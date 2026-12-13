@@ -836,3 +836,28 @@ func (c *Controller) Close() error {
 	c.wg.Wait()
 	return c.engine.Close()
 }
+
+// RefreshMatch keeps future snapshots and shuffle restores in sync. Published
+// snapshots can still point into the old queue, so never mutate it in place.
+func (c *Controller) RefreshMatch(id string, fields library.EnrichmentFields) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, list := range []*[]library.Track{&c.queue, &c.original} {
+		copied := false
+		for i, tr := range *list {
+			if tr.ID != id {
+				continue
+			}
+			if !copied {
+				*list = append([]library.Track(nil), (*list)...)
+				copied = true
+			}
+			(*list)[i] = tr.WithMatch(fields)
+		}
+	}
+	if c.currentTrack != nil && c.currentTrack.ID == id {
+		tr := c.currentTrack.WithMatch(fields)
+		c.currentTrack = &tr
+		c.update.Track = &tr
+	}
+}

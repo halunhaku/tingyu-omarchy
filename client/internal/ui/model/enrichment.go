@@ -30,7 +30,7 @@ type MetadataActions interface {
 	LoadMatchCandidates(track library.Track)
 	// ApplyManualMatch writes the user's override and, when coverURL is set,
 	// saves that cover. It reports through MatchApplied / MatchFailed.
-	ApplyManualMatch(track library.Track, title, artist, album, coverURL string)
+	ApplyManualMatch(track library.Track, title, artist, album, coverURL, lyrics string)
 	// SaveAISettings persists the AI configuration (key into the Keychain).
 	SaveAISettings(settings metadata.AISettings) error
 	// PruneCovers removes cover files no track references.
@@ -192,24 +192,30 @@ func AIPreset(name string) metadata.AIPreset {
 
 // MatchCandidate is one row of the manual-match dialog.
 type MatchCandidate struct {
-	Provider string
-	Title    string
-	Artist   string
-	Album    string
-	CoverURL string
-	Duration time.Duration
+	SourceID, Text string
+	Score          int
+	Provider       string
+	Title          string
+	Artist         string
+	Album          string
+	CoverURL       string
+	Duration       time.Duration
 }
 
 // MatchState is the manual-match dialog: search candidates from the sources,
 // editable fields, and the write-back the user confirms.
 type MatchState struct {
-	RequestID  uint64
-	Open       bool
-	Track      library.Track
-	Loading    bool
-	Error      string
-	Candidates []MatchCandidate
-	Selected   int
+	PreviewID, CoverID                 uint64
+	Preview, PreviewMessage, CoverName string
+	LyricIndex                         int
+	Previewing                         bool
+	RequestID                          uint64
+	Open                               bool
+	Track                              library.Track
+	Loading                            bool
+	Error                              string
+	Candidates                         []MatchCandidate
+	Selected                           int
 
 	// The fields the apply writes. They start at the track's current values
 	// and are replaced by a chosen candidate, then editable again.
@@ -228,9 +234,12 @@ func (s *State) Match() *MatchState { return &s.match }
 
 // OpenMatch opens the dialog for a track and asks for candidates.
 func (s *State) OpenMatch(track library.Track) {
+	if s.match.Busy {
+		return
+	}
 	requestID := s.match.RequestID + 1
 	s.match = MatchState{
-		RequestID: requestID, Selected: -1,
+		RequestID: requestID, Selected: -1, PreviewID: s.match.PreviewID + 1, LyricIndex: -1,
 		Open: true, Track: track, Loading: true,
 		Title: track.Title, Artist: track.Artist, Album: track.Album,
 	}
@@ -246,6 +255,9 @@ func (s *State) OpenMatch(track library.Track) {
 
 // CloseMatch hides the dialog.
 func (s *State) CloseMatch() {
+	if s.match.Busy {
+		return
+	}
 	s.match.Open = false
 	s.BumpOverlay()
 }
@@ -275,6 +287,7 @@ func (s *State) SearchMatch() {
 	s.match.Candidates = nil
 	s.match.AISuggestion = nil
 	s.match.Selected = -1
+	s.match.clearPreview()
 	s.BumpOverlay()
 	s.metadata().LoadMatchCandidates(track)
 }
@@ -297,6 +310,7 @@ func (s *State) SetMatchCandidates(candidates []MatchCandidate, errMsg string) {
 	s.match.Error = errMsg
 	s.match.Candidates = candidates
 	s.match.Selected = -1
+	s.match.clearPreview()
 	if len(candidates) == 0 && errMsg == "" {
 		s.match.Message = "没有找到候选：可以手动填写标题 / 艺术家 / 专辑后应用"
 	} else {
@@ -307,7 +321,7 @@ func (s *State) SetMatchCandidates(candidates []MatchCandidate, errMsg string) {
 
 // UseMatchCandidate copies a candidate into the editable fields.
 func (s *State) UseMatchCandidate(index int) {
-	if index < 0 || index >= len(s.match.Candidates) {
+	if !s.match.Open || s.match.Busy || index < 0 || index >= len(s.match.Candidates) {
 		return
 	}
 	candidate := s.match.Candidates[index]
@@ -315,11 +329,14 @@ func (s *State) UseMatchCandidate(index int) {
 	s.match.Title = candidate.Title
 	s.match.Artist = candidate.Artist
 	s.match.Album = candidate.Album
-	s.BumpOverlay()
+	s.previewCandidate(index, true)
 }
 
 // ApplyMatch writes the editable fields back through the app.
-func (s *State) ApplyMatch() {
+func (s *State) ApplyMatch()       { s.applyMatch(true, false) }
+func (s *State) ApplyBoth()        { s.applyMatch(true, true) }
+func (s *State) ApplyMatchLyrics() { s.applyMatch(false, true) }
+func (s *State) applyMatch(info, withLyrics bool) {
 	if !s.match.Open || s.match.Busy || s.match.Loading || s.match.AIWorking {
 		return
 	}
@@ -332,10 +349,21 @@ func (s *State) ApplyMatch() {
 	if s.match.Selected >= 0 && s.match.Selected < len(s.match.Candidates) {
 		coverURL = s.match.Candidates[s.match.Selected].CoverURL
 	}
+	title, artist, album := s.match.Title, s.match.Artist, s.match.Album
+	if !info {
+		title, artist, album, coverURL = "", "", "", ""
+	}
+	lyrics := ""
+	if withLyrics {
+		if s.match.Previewing || strings.TrimSpace(s.match.Preview) == "" {
+			return
+		}
+		lyrics = s.match.Preview
+	}
 	s.match.Busy = true
 	s.match.Message = "正在写入…"
 	s.BumpOverlay()
-	s.metadata().ApplyManualMatch(s.match.Track, s.match.Title, s.match.Artist, s.match.Album, coverURL)
+	s.metadata().ApplyManualMatch(s.match.Track, title, artist, album, coverURL, lyrics)
 }
 
 // MatchApplied closes the dialog after a successful write.
@@ -356,4 +384,77 @@ func (s *State) MatchFailed(message string) {
 	s.match.Message = ""
 	s.match.Error = message
 	s.BumpOverlay()
+}
+
+func (m *MatchState) clearPreview() {
+	m.PreviewID++
+	m.Preview, m.PreviewMessage, m.CoverName = "", "", ""
+	m.CoverID = 0
+	m.LyricIndex = -1
+	m.Previewing = false
+}
+func (s *State) PreviewLyricsOnly(index int) { s.previewCandidate(index, false) }
+func (s *State) previewCandidate(index int, cover bool) {
+	m := &s.match
+	if !m.Open || m.Busy || index < 0 || index >= len(m.Candidates) {
+		return
+	}
+	m.PreviewID++
+	m.LyricIndex = index
+	m.Preview, m.PreviewMessage = "", "正在加载歌词…"
+	if cover {
+		m.CoverID = m.PreviewID
+		m.CoverName = ""
+	}
+	h := m.Candidates[index]
+	a, ok := s.metadata().(interface {
+		PreviewMatch(metadata.LyricCandidate, uint64, bool)
+	})
+	m.Previewing = ok
+	if !ok {
+		m.PreviewMessage = "歌词预览不可用"
+	}
+	s.BumpOverlay()
+	if ok {
+		a.PreviewMatch(metadata.LyricCandidate{Candidate: metadata.Candidate{Provider: h.Provider, SourceID: h.SourceID, Title: h.Title, Artist: h.Artist, Album: h.Album, Duration: h.Duration, CoverURL: h.CoverURL}, Text: h.Text}, m.PreviewID, cover)
+	}
+}
+func (s *State) SetMatchCover(id uint64, name string) {
+	if s.match.Open && id == s.match.CoverID {
+		s.match.CoverName = name
+		s.BumpOverlay()
+	}
+}
+func (s *State) SetMatchPreview(id uint64, text, msg string) {
+	m := &s.match
+	if !m.Open || id != m.PreviewID || !m.Previewing {
+		return
+	}
+	m.Previewing = false
+	if len(text) > 2<<20 || strings.ContainsRune(text, 0) {
+		msg = "歌词无效或超过 2 MB"
+	}
+	if msg != "" {
+		text = ""
+	}
+	m.Preview, m.PreviewMessage = text, msg
+	s.BumpOverlay()
+}
+func (s *State) RefreshMatchedTrack(id string, f library.EnrichmentFields) {
+	if f.Lyrics != "" {
+		if s.lyricOverrides == nil {
+			s.lyricOverrides = map[string]string{}
+		}
+		s.lyricOverrides[id] = f.Lyrics
+	}
+	for i, tr := range s.queue {
+		if tr.ID == id {
+			s.queue[i] = tr.WithMatch(f)
+		}
+	}
+	if s.player.Track != nil && s.player.Track.ID == id {
+		tr := s.player.Track.WithMatch(f)
+		s.player.Track = &tr
+	}
+	s.BumpPlayer()
 }

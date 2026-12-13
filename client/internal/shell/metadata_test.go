@@ -64,7 +64,7 @@ func TestBatchAIButtonsPreviewBeforeConfirmedApply(t *testing.T) {
 }
 
 type manualMatch struct {
-	title, artist, album, cover string
+	title, artist, album, cover, lyrics string
 }
 
 func (m *metadataActions) EnrichAll()        { m.passes++ }
@@ -75,8 +75,8 @@ func (m *metadataActions) EnrichTrack(track library.Track) {
 func (m *metadataActions) LoadMatchCandidates(track library.Track) {
 	m.matchLoads = append(m.matchLoads, track)
 }
-func (m *metadataActions) ApplyManualMatch(track library.Track, title, artist, album, coverURL string) {
-	m.manuals = append(m.manuals, manualMatch{title: title, artist: artist, album: album, cover: coverURL})
+func (m *metadataActions) ApplyManualMatch(track library.Track, title, artist, album, coverURL, lyrics string) {
+	m.manuals = append(m.manuals, manualMatch{title: title, artist: artist, album: album, cover: coverURL, lyrics: lyrics})
 }
 func (m *metadataActions) SaveAISettings(settings metadata.AISettings) error {
 	m.ai = append(m.ai, settings)
@@ -238,7 +238,7 @@ func TestMatchDialogSearchButtonUsesEditedFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	frame(tt)
-	if err := tt.Click("应用并写回"); err != nil {
+	if err := tt.Click("仅更新歌曲信息"); err != nil {
 		t.Fatal(err)
 	}
 	if len(actions.manuals) != 1 || actions.manuals[0].title != "New" {
@@ -255,7 +255,7 @@ func TestMatchDialogRendersAndApplies(t *testing.T) {
 	}, "")
 	tt := ui.NewTester(m.View, DefaultWidth, DefaultHeight)
 	frame(tt)
-	for _, want := range []string{"匹配元数据", "应用并写回", "QQ 音乐", "晴天"} {
+	for _, want := range []string{"匹配歌曲与歌词", "仅更新歌曲信息", "全部应用", "仅更新歌词", "晴天 · 周杰伦"} {
 		if !tt.HasText(want) {
 			t.Fatalf("dialog lacks %q; texts: %v", want, tt.Texts())
 		}
@@ -267,8 +267,8 @@ func TestMatchDialogRendersAndApplies(t *testing.T) {
 		t.Fatalf("click 采用: %v", err)
 	}
 	frame(tt)
-	if err := tt.Click("应用并写回"); err != nil {
-		t.Fatalf("click 应用并写回: %v", err)
+	if err := tt.Click("仅更新歌曲信息"); err != nil {
+		t.Fatalf("click 仅更新歌曲信息: %v", err)
 	}
 	if len(actions.manuals) != 1 {
 		t.Fatalf("manuals %+v", actions.manuals)
@@ -324,10 +324,76 @@ func TestStageShowsTheMatchEntryAndThePaletteBackground(t *testing.T) {
 	m.State().OpenStage()
 	tt := ui.NewTester(m.View, DefaultWidth, DefaultHeight)
 	frame(tt)
-	if !tt.HasText("匹配元数据") {
+	if !tt.HasText("匹配歌曲与歌词") {
 		t.Fatalf("the stage lacks the match entry; texts: %v", tt.Texts())
 	}
 	if !tt.HasText(track.Title) {
 		t.Fatalf("the stage lacks the title %q", track.Title)
+	}
+}
+
+type matchPreviewActions struct {
+	metadataActions
+	hit metadata.LyricCandidate
+	id  uint64
+}
+
+func (a *matchPreviewActions) PreviewMatch(hit metadata.LyricCandidate, id uint64, cover bool) {
+	a.hit, a.id = hit, id
+}
+func TestCombinedMatchPreviewAndWriteModes(t *testing.T) {
+	for _, mode := range []string{"全部应用", "仅更新歌词", "仅更新歌曲信息"} {
+		t.Run(mode, func(t *testing.T) {
+			m, _ := newMetadataModel(t)
+			a := &matchPreviewActions{}
+			m.SetMetadataActions(a)
+			s := m.State()
+			track := s.Library().Items()[0]
+			track.Lyrics = "原歌词"
+			s.OpenMatch(track)
+			hits := []model.MatchCandidate{
+				{Provider: "qqmusic", Title: "晴天", Artist: "周杰伦", Album: "叶惠美", SourceID: "1", Duration: 269 * time.Second, Score: 220, CoverURL: "cover"},
+				{Provider: "netease", Title: "晴天 (Live)", Artist: "周杰伦", SourceID: "2", Duration: 260 * time.Second, Score: 80},
+			}
+			m.SetMatchCandidates(hits, "")
+			tt := ui.NewTester(m.View, 900, 600)
+			frame(tt)
+			if err := tt.Click("采用"); err != nil {
+				t.Fatal(err)
+			}
+			if a.hit.Candidate.SourceID != "1" {
+				t.Fatal("lost source ID")
+			}
+			old := a.id
+			s.PreviewLyricsOnly(1)
+			s.SetMatchPreview(old, "stale", "")
+			s.ApplyBoth()
+			if len(a.manuals) != 0 || s.Match().Preview != "" || a.hit.Candidate.SourceID != "2" {
+				t.Fatal("stale preview accepted")
+			}
+			s.SetMatchPreview(a.id, "[00:01]预览歌词", "")
+			frame(tt)
+			if err := tt.Click(mode); err != nil {
+				t.Fatal(err)
+			}
+			if len(a.manuals) != 1 {
+				t.Fatalf("writes=%v", a.manuals)
+			}
+			write := a.manuals[0]
+			if mode == "仅更新歌词" {
+				if write.title+write.artist+write.album+write.cover != "" {
+					t.Fatal(write)
+				}
+			} else if write.title != "晴天" || write.cover != "cover" {
+				t.Fatal(write)
+			}
+			if mode == "仅更新歌曲信息" {
+				if write.lyrics != "" {
+					t.Fatal(write)
+				}
+			} else if write.lyrics != "[00:01]预览歌词" {
+				t.Fatal(write)
+			}
+		})
 	}
 }

@@ -305,32 +305,22 @@ func (a *application) LoadMatchCandidates(track library.Track) {
 		if metadata.IsPlaceholderAlbum(query.Album) {
 			query.Album = parsed.Album
 		}
-		hits, err := a.enricher.Candidates(ctx, query, 12)
+		hits, failed := a.lyricBrowser().Search(ctx, metadata.LyricsQuery{Title: query.Title, Artist: query.Artist, Album: query.Album, Duration: track.Duration})
 		candidates := make([]model.MatchCandidate, 0, len(hits))
-		for _, hit := range hits {
-			candidates = append(candidates, model.MatchCandidate{
-				Provider: hit.Provider,
-				Title:    hit.Title,
-				Artist:   hit.Artist,
-				Album:    hit.Album,
-				CoverURL: hit.CoverURL,
-				Duration: hit.Duration,
-			})
+		for _, row := range hits {
+			hit := row.Candidate
+			candidates = append(candidates, model.MatchCandidate{Provider: hit.Provider, Title: hit.Title, Artist: hit.Artist, Album: hit.Album, CoverURL: hit.CoverURL, Duration: hit.Duration, SourceID: hit.SourceID, Text: row.Text, Score: row.Score})
 		}
 		message := ""
-		if err != nil {
-			// Offline is shown inside the dialog as "no candidates", which is
-			// the same place a user sees an empty search; it is a hint, not a
-			// blocking error.
-			message = "搜索失败：" + friendlyUpstreamError(err)
-			a.logf("metadata: match search for %q: %v", track.Title, err)
+		if len(failed) > 0 {
+			message = "暂不可用：" + strings.Join(failed, "、")
 		}
 		a.updateWindow(func() { a.model.State().SetMatchCandidatesForRequest(requestID, candidates, message) })
 	}()
 }
 
 // ApplyManualMatch writes the user's override, then reports through the model.
-func (a *application) ApplyManualMatch(track library.Track, title, artist, album, coverURL string) {
+func (a *application) ApplyManualMatch(track library.Track, title, artist, album, coverURL, lyrics string) {
 	if a.enrich == nil {
 		a.updateWindow(func() { a.model.MatchFailed("本次构建未接入元数据补全") })
 		return
@@ -344,13 +334,20 @@ func (a *application) ApplyManualMatch(track library.Track, title, artist, album
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
-		result := a.enrich.ManualMatch(ctx, track, title, artist, album, coverURL)
+		result := a.enrich.ManualMatch(ctx, track, title, artist, album, coverURL, lyrics)
 		view := a.enrichmentView("", false)
 		a.updateWindow(func() {
 			if result.Err != nil {
 				a.logf("metadata: manual match %q failed: %v", track.Title, result.Err)
 				a.model.MatchFailed("写回失败：" + result.Err.Error())
 				return
+			}
+			if a.control != nil {
+				a.control.RefreshMatch(track.ID, result.Fields)
+			}
+			a.model.State().RefreshMatchedTrack(track.ID, result.Fields)
+			if title == "" {
+				title = track.Title
 			}
 			a.model.Invalidate()
 			message := fmt.Sprintf("已写回「%s」：%s", title, describeFields(result.Fields))
@@ -449,4 +446,30 @@ func getenvDefault(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func (a *application) PreviewMatch(hit metadata.LyricCandidate, id uint64, cover bool) {
+	if cover && hit.Candidate.CoverURL != "" && a.enrich != nil && a.enrich.Fetcher != nil {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			name, _, err := a.enrich.Fetcher.Cover(ctx, hit.Candidate.CoverURL)
+			if err == nil {
+				a.updateWindow(func() { a.model.State().SetMatchCover(id, name) })
+			}
+		}()
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		c := hit.Candidate
+		text, err := a.lyricBrowser().Preview(ctx, metadata.LyricsQuery{Title: c.Title, Artist: c.Artist, Album: c.Album, Duration: c.Duration}, hit)
+		msg := ""
+		if err != nil {
+			msg = "歌词加载失败，可重试或换来源"
+		} else if strings.TrimSpace(text) == "" {
+			msg = "暂无歌词，可换来源"
+		}
+		a.updateWindow(func() { a.model.State().SetMatchPreview(id, text, msg) })
+	}()
 }

@@ -69,3 +69,20 @@ func TestManualPassPublishesCurrentBeforeNetworkAndCanCancel(t *testing.T) {
 		t.Fatalf("cancelled pass = %+v, progress %+v", got, last)
 	}
 }
+
+func TestReviewedLyricsAreNeverLookedUpAgain(t *testing.T) {
+	tr := library.Track{ID: "a", Title: "old"}
+	lib := newFakeLibrary(tr)
+	svc := newService(t, lib, &metadata.Enricher{Lyrics: &fakeLyrics{text: "wrong"}}, 1)
+	for _, tc := range []struct{ title, lyrics, wantTitle, wantLyrics string }{
+		{"new", "", "new", ""},
+		{"", "chosen", "new", "chosen"},
+		{"final", "replacement", "final", "replacement"},
+	} {
+		r := svc.ManualMatch(context.Background(), tr, tc.title, "", "", "", tc.lyrics)
+		tr = lib.tracks["a"]
+		if r.Err != nil || tr.Title != tc.wantTitle || tr.Lyrics != tc.wantLyrics {
+			t.Fatalf("result=%+v track=%+v", r, tr)
+		}
+	}
+}

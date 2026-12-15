@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **本仓库已合并入统一主仓 [halunhaku/tingyu](https://github.com/halunhaku/tingyu) 并归档只读。** 请前往主仓获取最新代码与 Linux / Omarchy 构建说明（`docs/platform-linux.md`）。
+
 # 听屿 Omarchy 版
 
 基于 [halunhaku/tingyu](https://github.com/halunhaku/tingyu) 的独立 Omarchy（Linux）版开发仓库。沿用 Go、MyGo 和 libmpv 的客户端，界面与 Windows 版同源。Windows 版说明见 [README-windows.md](README-windows.md)，macOS 原版见 [README-macos.md](README-macos.md)。
